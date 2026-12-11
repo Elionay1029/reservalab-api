@@ -1,0 +1,116 @@
+"""Testes de integração: executam o servidor e acessam as rotas de verdade."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Barrier
+import unittest
+
+
+@contextmanager
+def servidor(banco):
+    with subprocess.Popen(
+        [sys.executable, "app.py", "--banco", str(banco), "--porta", "0"],
+        cwd=Path(__file__).parent.resolve(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+    ) as proc:
+        try:
+            porta = int(proc.stdout.readline().strip().rsplit(":", 1)[1])
+            yield porta
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+def req(porta, metodo, rota, dados=None, *, corpo=None, mime="application/json"):
+    conn = HTTPConnection("127.0.0.1", porta, timeout=10)
+    try:
+        if dados is not None:
+            corpo = json.dumps(dados)
+        conn.request(metodo, rota, body=corpo, headers={"Content-Type": mime} if corpo else {})
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read()), resp.getheader("Location")
+    finally:
+        conn.close()
+
+
+BASE = {
+    "equipamento_id": 1,
+    "responsavel": "Pessoa de teste",
+    "inicio": "2030-04-10T10:00:00-04:00",
+    "fim": "2030-04-10T11:00:00-04:00",
+}
+
+
+class TestReservaLab(unittest.TestCase):
+    def setUp(self):
+        pasta = self.enterContext(TemporaryDirectory())
+        self.banco = Path(pasta) / "teste.db"
+        self.porta = self.enterContext(servidor(self.banco))
+
+    def test_lista_equipamentos_ficticios(self):
+        status, dados, _ = req(self.porta, "GET", "/equipamentos")
+        self.assertEqual(status, 200)
+        self.assertEqual([item["id"] for item in dados], [1, 2, 3])
+
+    def test_cria_e_consulta_reserva_por_link(self):
+        status, dados, link = req(self.porta, "POST", "/reservas", BASE)
+        self.assertEqual(status, 201)
+        self.assertEqual(dados["inicio"], "2030-04-10T14:00:00Z")
+        self.assertEqual(req(self.porta, "GET", link)[:2], (200, dados))
+
+    def test_rejeita_sobreposicao_em_fusos_diferentes(self):
+        self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
+        sobreposta = dict(BASE, inicio="2030-04-10T14:30:00Z", fim="2030-04-10T15:30:00Z")
+        self.assertEqual(req(self.porta, "POST", "/reservas", sobreposta)[0], 409)
+
+    def test_aceita_intervalo_contiguo_e_outro_equipamento(self):
+        self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
+        contigua = dict(BASE, inicio="2030-04-10T15:00:00Z", fim="2030-04-10T16:00:00Z")
+        self.assertEqual(req(self.porta, "POST", "/reservas", contigua)[0], 201)
+        self.assertEqual(req(self.porta, "POST", "/reservas", dict(BASE, equipamento_id=2))[0], 201)
+
+    def test_valida_campos_tipo_e_equipamento(self):
+        for payload in (
+            dict(BASE, inicio="2030-04-10T10:00:00"),
+            dict(BASE, fim=BASE["inicio"]),
+            dict(BASE, equipamento_id=True),
+            dict(BASE, responsavel="   "),
+            dict(BASE, campo_inesperado=42),
+        ):
+            with self.subTest(payload=payload):
+                self.assertEqual(req(self.porta, "POST", "/reservas", payload)[0], 400)
+        self.assertEqual(req(self.porta, "POST", "/reservas", dict(BASE, equipamento_id=42))[0], 404)
+        self.assertEqual(req(self.porta, "POST", "/reservas", corpo="{")[0], 400)
+        self.assertEqual(req(self.porta, "POST", "/reservas", corpo="{}", mime="text/plain")[0], 415)
+        self.assertEqual(req(self.porta, "POST", "/reservas", corpo="x" * 9000)[0], 413)
+
+    def test_apenas_uma_reserva_concorrente(self):
+        barreira = Barrier(2, timeout=5)
+
+        def tentar():
+            barreira.wait()
+            return req(self.porta, "POST", "/reservas", BASE)[0]
+
+        with ThreadPoolExecutor(2) as executor:
+            futures = [executor.submit(tentar) for _ in range(2)]
+            self.assertEqual(sorted(f.result() for f in futures), [201, 409])
+        self.assertEqual(len(req(self.porta, "GET", "/reservas")[1]), 1)
+
+    def test_persistencia_entre_instancias(self):
+        self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
+        with servidor(self.banco) as outra_porta:
+            status, dados, _ = req(outra_porta, "GET", "/reservas")
+        self.assertEqual(status, 200)
+        self.assertEqual(dados[0]["responsavel"], BASE["responsavel"])
+
+
+if __name__ == "__main__":
+    unittest.main()
