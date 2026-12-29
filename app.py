@@ -45,7 +45,7 @@ def conectar(caminho):
 
 def normalizar_data(valor):
     if not isinstance(valor, str) or not re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
         valor,
     ):
         raise ErroAPI(400, "Use ISO 8601 com segundos e fuso, por exemplo 2030-01-10T14:00:00Z.")
