@@ -33,6 +33,13 @@ A primeira reserva retorna **201** e fornece a URL individual no cabeçalho `Loc
 
 Na criação, informe `equipamento_id` (inteiro positivo), `responsavel` (texto de até 80 caracteres), `inicio` e `fim` (ISO 8601 com segundos e fuso; os minutos do deslocamento devem estar entre 00 e 59). Erros retornam `{"erro": "mensagem"}`. Status principais: **400** entrada inválida, **404** equipamento inexistente, **409** conflito e **415** corpo sem o tipo de mídia JSON.
 
+## Documentação da API e arquitetura
+
+- [Contrato OpenAPI 3.0 (JSON)](docs/openapi.json): endpoints, esquemas, exemplos de sucesso e erros HTTP. Importe o arquivo em um visualizador compatível com OpenAPI/Swagger para explorar o contrato.
+- [Arquitetura e modelo de dados](docs/architecture.md): fluxo HTTP, atomicidade e relacionamento entre equipamentos e reservas.
+
+A API local não disponibiliza uma interface Swagger UI nem cabeçalhos CORS. Para executar os exemplos, inicie o servidor e use os comandos acima; o arquivo OpenAPI pode ser usado para consulta mesmo com a API desligada.
+
 ## Como evita a corrida entre duas requisições?
 
 O intervalo é **[início, fim)**: uma nova reserva pode começar exatamente quando a anterior termina. A regra SQL detecta conflito se `inicio_existente < fim_novo` **e** `fim_existente > inicio_novo`, para o mesmo equipamento. Uma transação `BEGIN IMMEDIATE` garante que a checagem e a inserção ocorram na mesma janela exclusiva de escrita. Assim, a segunda requisição concorrente só verifica a agenda depois que a primeira termina sua transação.
@@ -43,7 +50,7 @@ O intervalo é **[início, fim)**: uma nova reserva pode começar exatamente qua
 python -m unittest -v
 ```
 
-A suíte sobe o servidor de verdade em portas livres e usa um banco descartável por teste. Exercita o contrato HTTP, a normalização de fuso, intervalos consecutivos, erros de entrada, concorrência e persistência.
+A suíte sobe o servidor de verdade em portas livres e usa um banco descartável por teste. Exercita o contrato HTTP, a normalização de fuso, intervalos consecutivos, erros de entrada, concorrência e persistência. Um teste adicional verifica os exemplos de OpenAPI contra a API em execução. O workflow do GitHub Actions executa a suíte em pull requests e pushes para a branch principal, com Python 3.11 e 3.12.
 
 ## Escopo
 

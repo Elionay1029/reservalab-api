@@ -1,0 +1,507 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ReservaLab API",
+    "version": "1.0.0",
+    "description": "API local de reservas de equipamentos fictícios, em Python e SQLite. Sem autenticação ou cancelamento; não destinada a produção."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000",
+      "description": "Servidor local padrão; porta configurável."
+    }
+  ],
+  "paths": {
+    "/equipamentos": {
+      "get": {
+        "operationId": "listarEquipamentos",
+        "summary": "Lista equipamentos por ID",
+        "responses": {
+          "200": {
+            "description": "Equipamentos de demonstração.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Equipamento"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 1,
+                    "nome": "Kit ESP32 de demonstração"
+                  },
+                  {
+                    "id": 2,
+                    "nome": "Multímetro didático"
+                  },
+                  {
+                    "id": 3,
+                    "nome": "Osciloscópio virtual"
+                  }
+                ]
+              }
+            }
+          },
+          "500": {
+            "description": "Erro ao acessar o banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Não foi possível acessar o banco."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco temporariamente ocupado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Banco ocupado; tente novamente."
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Tempo de espera sugerido em segundos.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reservas": {
+      "get": {
+        "operationId": "listarReservas",
+        "summary": "Lista reservas por início e ID",
+        "responses": {
+          "200": {
+            "description": "Reservas ordenadas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reserva"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 1,
+                    "equipamento_id": 1,
+                    "responsavel": "Pessoa de demonstração",
+                    "inicio": "2030-04-10T14:00:00Z",
+                    "fim": "2030-04-10T15:00:00Z"
+                  }
+                ]
+              }
+            }
+          },
+          "500": {
+            "description": "Erro ao acessar o banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Não foi possível acessar o banco."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco temporariamente ocupado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Banco ocupado; tente novamente."
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Tempo de espera sugerido em segundos.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "criarReserva",
+        "summary": "Cria uma reserva",
+        "description": "Intervalos [início, fim). Uma reserva não pode sobrepor outra do mesmo equipamento. Corpo JSON limitado a 8192 bytes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaReserva"
+              },
+              "example": {
+                "equipamento_id": 1,
+                "responsavel": "Pessoa de demonstração",
+                "inicio": "2030-04-10T10:00:00-04:00",
+                "fim": "2030-04-10T11:00:00-04:00"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reserva criada e horários convertidos para UTC.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                },
+                "example": {
+                  "id": 1,
+                  "equipamento_id": 1,
+                  "responsavel": "Pessoa de demonstração",
+                  "inicio": "2030-04-10T14:00:00Z",
+                  "fim": "2030-04-10T15:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "Caminho da reserva criada.",
+                "schema": {
+                  "type": "string",
+                  "example": "/reservas/1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Campos, datas, intervalo ou tamanho inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "O fim deve ser posterior ao início."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Equipamento inexistente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Equipamento não encontrado."
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Tempo limite na leitura do corpo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Tempo limite ao receber o corpo."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Intervalo já reservado para o equipamento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "O equipamento já está reservado nesse intervalo."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo acima de 8 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Corpo JSON excede 8 KiB."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de mídia incompatível.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Envie Content-Type: application/json."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro ao acessar o banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Não foi possível acessar o banco."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco temporariamente ocupado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Banco ocupado; tente novamente."
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Tempo de espera sugerido em segundos.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reservas/{id}": {
+      "get": {
+        "operationId": "consultarReserva",
+        "summary": "Consulta uma reserva",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Identificador decimal de até 18 dígitos."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reserva encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                },
+                "example": {
+                  "id": 1,
+                  "equipamento_id": 1,
+                  "responsavel": "Pessoa de demonstração",
+                  "inicio": "2030-04-10T14:00:00Z",
+                  "fim": "2030-04-10T15:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Reserva inexistente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Reserva não encontrada."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro ao acessar o banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Não foi possível acessar o banco."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco temporariamente ocupado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Banco ocupado; tente novamente."
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Tempo de espera sugerido em segundos.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Equipamento": {
+        "type": "object",
+        "required": [
+          "id",
+          "nome"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Inteiro positivo de no máximo 2^63-1."
+          },
+          "nome": {
+            "type": "string"
+          }
+        }
+      },
+      "NovaReserva": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "equipamento_id",
+          "responsavel",
+          "inicio",
+          "fim"
+        ],
+        "properties": {
+          "equipamento_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Inteiro positivo de no máximo 2^63-1."
+          },
+          "responsavel": {
+            "type": "string",
+            "description": "Texto imprimível com 1 a 80 caracteres após remover espaços nas extremidades."
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+            "description": "ISO 8601 com segundos e fuso explícito; calendário válido."
+          },
+          "fim": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+            "description": "Posterior ao início, considerando o fuso."
+          }
+        }
+      },
+      "Reserva": {
+        "type": "object",
+        "required": [
+          "id",
+          "equipamento_id",
+          "responsavel",
+          "inicio",
+          "fim"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Inteiro positivo de no máximo 2^63-1."
+          },
+          "equipamento_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Inteiro positivo de no máximo 2^63-1."
+          },
+          "responsavel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Data normalizada em UTC."
+          },
+          "fim": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Data normalizada em UTC."
+          }
+        }
+      },
+      "Erro": {
+        "type": "object",
+        "required": [
+          "erro"
+        ],
+        "properties": {
+          "erro": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
