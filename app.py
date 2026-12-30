@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 SCHEMA = """
@@ -64,6 +64,34 @@ def normalizar_data(valor):
         ).isoformat(timespec="seconds").replace("+00:00", "Z")
     except (ValueError, OverflowError):
         raise ErroAPI(400, "Data ou fuso inválido.") from None
+
+
+def listar_disponiveis(db, consulta):
+    """Consulta pontual de agenda; não bloqueia nem cria uma reserva."""
+    mensagem = "Informe exatamente inicio e fim uma vez na consulta."
+    try:
+        parametros = parse_qs(consulta, keep_blank_values=True,
+                              strict_parsing=True, max_num_fields=2,
+                              errors="strict")
+    except (ValueError, UnicodeError):
+        raise ErroAPI(400, mensagem) from None
+    if set(parametros) != {"inicio", "fim"} or any(
+        len(valores) != 1 for valores in parametros.values()
+    ):
+        raise ErroAPI(400, mensagem)
+    inicio = normalizar_data(parametros["inicio"][0])
+    fim = normalizar_data(parametros["fim"][0])
+    if inicio >= fim:
+        raise ErroAPI(400, "O fim deve ser posterior ao início.")
+    return db.execute(
+        """SELECT id, nome FROM equipamento AS e
+           WHERE NOT EXISTS (
+               SELECT 1 FROM reserva AS r
+               WHERE r.equipamento_id = e.id AND r.inicio < ? AND r.fim > ?
+           )
+           ORDER BY e.id""",
+        (fim, inicio),
+    )
 
 
 def criar_reserva(db, dados):
@@ -148,11 +176,14 @@ class Rotas(BaseHTTPRequestHandler):
 
     def executar(self, metodo):
         try:
-            caminho = urlsplit(self.path).path
+            url = urlsplit(self.path)
+            caminho = url.path
             with closing(conectar(self.server.caminho_banco)) as db:
                 if metodo == "GET":
                     if caminho == "/equipamentos":
                         registros = db.execute("SELECT * FROM equipamento ORDER BY id")
+                    elif caminho == "/disponibilidade":
+                        registros = listar_disponiveis(db, url.query)
                     elif caminho == "/reservas":
                         registros = db.execute("SELECT * FROM reserva ORDER BY inicio, id")
                     elif re.fullmatch(r"/reservas/[0-9]{1,18}", caminho):

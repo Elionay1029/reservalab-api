@@ -9,6 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Barrier
 import unittest
+from urllib.parse import urlencode
 
 
 @contextmanager
@@ -131,6 +132,43 @@ class TestReservaLab(unittest.TestCase):
             futures = [executor.submit(tentar) for _ in range(2)]
             self.assertEqual(sorted(f.result() for f in futures), [201, 409])
         self.assertEqual(len(req(self.porta, "GET", "/reservas")[1]), 1)
+
+    def test_disponibilidade_consulta_intervalo_sem_gravar(self):
+        def livres(inicio, fim):
+            rota = "/disponibilidade?" + urlencode({"inicio": inicio, "fim": fim})
+            status, dados, _ = req(self.porta, "GET", rota)
+            self.assertEqual(status, 200)
+            self.assertTrue(all(set(item) == {"id", "nome"} for item in dados))
+            return [item["id"] for item in dados]
+
+        inicio, fim = "2030-04-10T14:00:00Z", "2030-04-10T15:00:00Z"
+        self.assertEqual(livres(inicio, fim), [1, 2, 3])
+        self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
+        self.assertEqual(livres(inicio, fim), [2, 3])
+        self.assertEqual(livres("2030-04-10T19:45:00+05:45",
+                                "2030-04-10T20:45:00+05:45"), [2, 3])
+        self.assertEqual(livres(fim, "2030-04-10T16:00:00Z"), [1, 2, 3])
+        self.assertEqual(livres("2030-04-10T13:00:00Z", inicio), [1, 2, 3])
+        for equipamento in (2, 3):
+            self.assertEqual(req(self.porta, "POST", "/reservas",
+                                 dict(BASE, equipamento_id=equipamento))[0], 201)
+        self.assertEqual(livres(inicio, fim), [])
+        self.assertEqual(len(req(self.porta, "GET", "/reservas")[1]), 3)
+
+    def test_disponibilidade_rejeita_consulta_invalida(self):
+        inicio, fim = "2030-04-10T14:00:00Z", "2030-04-10T15:00:00Z"
+        for consulta in (
+            "", "inicio=" + inicio, "inicio=" + inicio + "&fim=",
+            urlencode({"inicio": inicio, "fim": inicio}),
+            urlencode({"inicio": fim, "fim": inicio}),
+            urlencode({"inicio": inicio, "fim": fim, "outro": "1"}),
+            urlencode([("inicio", inicio), ("inicio", inicio), ("fim", fim)]),
+            urlencode({"inicio": "2030-04-10T10:00:00+00:60", "fim": fim}),
+            "inicio=%FF&fim=" + fim,
+        ):
+            with self.subTest(consulta=consulta):
+                self.assertEqual(req(self.porta, "GET", "/disponibilidade?" + consulta)[0], 400)
+        self.assertEqual(req(self.porta, "GET", "/reservas")[1], [])
 
     def test_persistencia_entre_instancias(self):
         self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
