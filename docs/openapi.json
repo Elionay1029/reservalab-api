@@ -149,7 +149,7 @@
       "post": {
         "operationId": "criarReserva",
         "summary": "Cria uma reserva",
-        "description": "Intervalos [início, fim). Uma reserva não pode sobrepor outra do mesmo equipamento. Corpo JSON limitado a 8192 bytes.",
+        "description": "Intervalos [início, fim). Uma reserva não pode sobrepor outra do mesmo equipamento. Corpo JSON limitado a 8192 bytes e sem campos repetidos.",
         "requestBody": {
           "required": true,
           "content": {
@@ -194,7 +194,7 @@
             }
           },
           "400": {
-            "description": "Campos, datas, intervalo ou tamanho inválidos.",
+            "description": "Campos repetidos, campos inválidos, datas, intervalo ou tamanho inválidos.",
             "content": {
               "application/json": {
                 "schema": {
