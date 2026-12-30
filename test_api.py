@@ -92,6 +92,19 @@ class TestReservaLab(unittest.TestCase):
         self.assertEqual(req(self.porta, "POST", "/reservas", corpo="{}", mime="text/plain")[0], 415)
         self.assertEqual(req(self.porta, "POST", "/reservas", corpo="x" * 9000)[0], 413)
 
+    def test_rejeita_campos_json_repetidos_sem_salvar(self):
+        valido = json.dumps(BASE)
+        for extra in ('"equipamento_id": 2', '"equipamento_id": 1',
+                      '"responsavel": "Outra pessoa de teste"',
+                      r'"equipamento_\u0069d": 2'):
+            with self.subTest(extra=extra):
+                corpo = valido[:-1] + ", " + extra + "}"
+                status, resposta, _ = req(self.porta, "POST", "/reservas", corpo=corpo)
+                self.assertEqual(status, 400)
+                self.assertEqual(resposta, {"erro": "O corpo JSON não deve conter campos repetidos."})
+        self.assertEqual(req(self.porta, "GET", "/reservas")[1], [])
+        self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
+
     def test_rejeita_minutos_invalidos_no_fuso(self):
         for fuso in ("+00:60", "-00:60", "+01:99", "+24:00", "-24:00"):
             with self.subTest(fuso=fuso):

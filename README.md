@@ -31,7 +31,7 @@ A primeira reserva retorna **201** e fornece a URL individual no cabeçalho `Loc
 | GET | `/reservas/{id}` | Exibe uma reserva ou retorna 404 |
 | POST | `/reservas` | Cria reserva ou responde com o erro em JSON |
 
-Na criação, informe `equipamento_id` (inteiro positivo), `responsavel` (texto de até 80 caracteres), `inicio` e `fim` (ISO 8601 com segundos e fuso; os minutos do deslocamento devem estar entre 00 e 59). Erros retornam `{"erro": "mensagem"}`. Status principais: **400** entrada inválida, **404** equipamento inexistente, **409** conflito e **415** corpo sem o tipo de mídia JSON.
+Na criação, informe `equipamento_id` (inteiro positivo), `responsavel` (texto de até 80 caracteres), `inicio` e `fim` (ISO 8601 com segundos e fuso; os minutos do deslocamento devem estar entre 00 e 59). Cada campo deve aparecer uma única vez no JSON; campos repetidos retornam 400 sem criar reserva. Erros retornam `{"erro": "mensagem"}`. Status principais: **400** entrada inválida, **404** equipamento inexistente, **409** conflito e **415** corpo sem o tipo de mídia JSON.
 
 ## Documentação da API e arquitetura
 

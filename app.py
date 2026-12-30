@@ -36,6 +36,15 @@ class ErroAPI(Exception):
         super().__init__(mensagem)
 
 
+def objeto_json_sem_duplicatas(pares):
+    objeto = {}
+    for chave, valor in pares:
+        if chave in objeto:
+            raise ErroAPI(400, "O corpo JSON não deve conter campos repetidos.")
+        objeto[chave] = valor
+    return objeto
+
+
 def conectar(caminho):
     db = sqlite3.connect(caminho, timeout=5, isolation_level=None)
     db.row_factory = sqlite3.Row
@@ -130,7 +139,10 @@ class Rotas(BaseHTTPRequestHandler):
         if int(tamanho) > 8192:
             raise ErroAPI(413, "Corpo JSON excede 8 KiB.")
         try:
-            return json.loads(self.rfile.read(int(tamanho)).decode("utf-8"))
+            return json.loads(
+                self.rfile.read(int(tamanho)).decode("utf-8"),
+                object_pairs_hook=objeto_json_sem_duplicatas,
+            )
         except (ValueError, RecursionError):
             raise ErroAPI(400, "Corpo JSON inválido.") from None
 
