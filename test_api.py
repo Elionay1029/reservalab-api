@@ -92,6 +92,21 @@ class TestReservaLab(unittest.TestCase):
         self.assertEqual(req(self.porta, "POST", "/reservas", corpo="{}", mime="text/plain")[0], 415)
         self.assertEqual(req(self.porta, "POST", "/reservas", corpo="x" * 9000)[0], 413)
 
+    def test_rejeita_minutos_invalidos_no_fuso(self):
+        for fuso in ("+00:60", "-00:60", "+01:99", "+24:00", "-24:00"):
+            with self.subTest(fuso=fuso):
+                payload = dict(BASE, inicio="2030-04-10T10:00:00" + fuso)
+                self.assertEqual(req(self.porta, "POST", "/reservas", payload)[0], 400)
+        self.assertEqual(req(self.porta, "GET", "/reservas")[1], [])
+
+    def test_aceita_fuso_valido_com_minutos(self):
+        payload = dict(BASE, inicio="2030-04-10T10:00:00+05:45",
+                       fim="2030-04-10T11:00:00+05:45")
+        status, dados, _ = req(self.porta, "POST", "/reservas", payload)
+        self.assertEqual(status, 201)
+        self.assertEqual(dados["inicio"], "2030-04-10T04:15:00Z")
+        self.assertEqual(dados["fim"], "2030-04-10T05:15:00Z")
+
     def test_apenas_uma_reserva_concorrente(self):
         barreira = Barrier(2, timeout=5)
 
