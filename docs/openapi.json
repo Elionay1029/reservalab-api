@@ -394,6 +394,112 @@
           }
         }
       }
+    },
+    "/disponibilidade": {
+      "get": {
+        "operationId": "listarDisponiveis",
+        "summary": "Lista equipamentos disponíveis em um intervalo",
+        "description": "Consulta pontual, sem criar ou bloquear reserva. Use os dois parâmetros de query uma única vez; codifique + no fuso como %2B. A reserva ainda está sujeita à validação transacional do POST.",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+              "description": "ISO 8601 com segundos e fuso explícito; calendário válido."
+            },
+            "example": "2030-04-10T14:00:00Z"
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+              "description": "Posterior ao início, considerando o fuso."
+            },
+            "example": "2030-04-10T15:00:00Z"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Equipamentos livres no intervalo, ordenados por ID; lista vazia se todos estiverem ocupados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Equipamento"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 2,
+                    "nome": "Multímetro didático"
+                  },
+                  {
+                    "id": 3,
+                    "nome": "Osciloscópio virtual"
+                  }
+                ]
+              }
+            }
+          },
+          "500": {
+            "description": "Erro ao acessar o banco.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Não foi possível acessar o banco."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco temporariamente ocupado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Banco ocupado; tente novamente."
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Tempo de espera sugerido em segundos.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros ausentes, repetidos, extras, datas ou intervalo inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "O fim deve ser posterior ao início."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

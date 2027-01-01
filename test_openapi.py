@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import unittest
+from urllib.parse import urlencode
 
 from test_api import req, servidor
 from tempfile import TemporaryDirectory
@@ -11,7 +12,7 @@ class TestContratoOpenAPI(unittest.TestCase):
     def test_exemplos_documentados(self):
         spec = json.loads((Path(__file__).parent / "docs/openapi.json").read_text(encoding="utf-8"))
         paths = spec["paths"]
-        self.assertEqual(set(paths), {"/equipamentos", "/reservas", "/reservas/{id}"})
+        self.assertEqual(set(paths), {"/equipamentos", "/reservas", "/reservas/{id}", "/disponibilidade"})
         self.assertEqual(spec["openapi"], "3.0.3")
         with TemporaryDirectory() as pasta, servidor(Path(pasta) / "contrato.db") as porta:
             def exemplo(rota, metodo, codigo):
@@ -27,6 +28,9 @@ class TestContratoOpenAPI(unittest.TestCase):
                              (200, exemplo("/reservas/{id}", "get", 200)))
             self.assertEqual(req(porta, "GET", "/reservas")[:2],
                              (200, exemplo("/reservas", "get", 200)))
+            consulta = urlencode({p["name"]: p["example"] for p in paths["/disponibilidade"]["get"]["parameters"]})
+            self.assertEqual(req(porta, "GET", "/disponibilidade?" + consulta)[:2],
+                             (200, exemplo("/disponibilidade", "get", 200)))
             self.assertEqual(req(porta, "POST", "/reservas", payload)[:2],
                              (409, exemplo("/reservas", "post", 409)))
             self.assertEqual(req(porta, "GET", "/reservas/99")[:2],
