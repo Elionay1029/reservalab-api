@@ -28,6 +28,11 @@ class TestContratoOpenAPI(unittest.TestCase):
                              (200, exemplo("/reservas/{id}", "get", 200)))
             self.assertEqual(req(porta, "GET", "/reservas")[:2],
                              (200, exemplo("/reservas", "get", 200)))
+            filtro = urlencode({p["name"]: p["example"] for p in paths["/reservas"]["get"]["parameters"]})
+            self.assertEqual(req(porta, "GET", "/reservas?" + filtro)[:2],
+                             (200, exemplo("/reservas", "get", 200)))
+            self.assertEqual(req(porta, "GET", "/reservas?equipamento_id=0")[:2],
+                             (400, exemplo("/reservas", "get", 400)))
             consulta = urlencode({p["name"]: p["example"] for p in paths["/disponibilidade"]["get"]["parameters"]})
             self.assertEqual(req(porta, "GET", "/disponibilidade?" + consulta)[:2],
                              (200, exemplo("/disponibilidade", "get", 200)))

@@ -86,6 +86,22 @@
       "get": {
         "operationId": "listarReservas",
         "summary": "Lista reservas por início e ID",
+        "description": "Sem filtro, lista todas as reservas. Com equipamento_id, lista apenas as reservas desse equipamento; se não houver correspondência, retorna uma lista vazia.",
+        "parameters": [
+          {
+            "name": "equipamento_id",
+            "in": "query",
+            "required": false,
+            "description": "Identificador positivo; deve aparecer uma única vez, sem parâmetros adicionais.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            },
+            "example": 1
+          }
+        ],
         "responses": {
           "200": {
             "description": "Reservas ordenadas.",
@@ -106,6 +122,15 @@
                     "fim": "2030-04-10T15:00:00Z"
                   }
                 ]
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro inválido, repetido ou desconhecido.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Erro" },
+                "example": { "erro": "Informe equipamento_id uma única vez, como inteiro positivo." }
               }
             }
           },

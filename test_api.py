@@ -170,6 +170,26 @@ class TestReservaLab(unittest.TestCase):
                 self.assertEqual(req(self.porta, "GET", "/disponibilidade?" + consulta)[0], 400)
         self.assertEqual(req(self.porta, "GET", "/reservas")[1], [])
 
+    def test_lista_reservas_por_equipamento(self):
+        for equipamento in (2, 1):
+            self.assertEqual(req(self.porta, "POST", "/reservas",
+                                 dict(BASE, equipamento_id=equipamento))[0], 201)
+        status, dados, _ = req(self.porta, "GET", "/reservas?equipamento_id=1")
+        self.assertEqual(status, 200)
+        self.assertEqual([item["equipamento_id"] for item in dados], [1])
+        self.assertEqual(req(self.porta, "GET", "/reservas?equipamento_id=3")[:2], (200, []))
+        self.assertEqual(req(self.porta, "GET", "/reservas?equipamento_id=99")[:2], (200, []))
+        self.assertEqual(len(req(self.porta, "GET", "/reservas")[1]), 2)
+
+    def test_lista_reservas_rejeita_filtro_invalido(self):
+        for consulta in ("equipamento_id=", "equipamento_id=0", "equipamento_id=-1",
+                         "equipamento_id=1.5", "equipamento_id=9223372036854775808",
+                         "equipamento_id=1&equipamento_id=2", "outro=1",
+                         "equipamento_id=%FF", "equipamento_id=1&outro=2"):
+            with self.subTest(consulta=consulta):
+                self.assertEqual(req(self.porta, "GET", "/reservas?" + consulta)[0], 400)
+        self.assertEqual(req(self.porta, "GET", "/reservas")[:2], (200, []))
+
     def test_persistencia_entre_instancias(self):
         self.assertEqual(req(self.porta, "POST", "/reservas", BASE)[0], 201)
         with servidor(self.banco) as outra_porta:
