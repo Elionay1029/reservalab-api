@@ -28,11 +28,19 @@ A primeira reserva retorna **201** e fornece a URL individual no cabeçalho `Loc
 | --- | --- | --- |
 | GET | `/equipamentos` | Lista os equipamentos cadastrados |
 | GET | `/disponibilidade?inicio=…&fim=…` | Lista somente equipamentos livres no intervalo |
-| GET | `/reservas` | Lista as reservas por horário inicial |
+| GET | `/reservas` | Lista as reservas por horário inicial; aceita `?equipamento_id=1` |
 | GET | `/reservas/{id}` | Exibe uma reserva ou retorna 404 |
 | POST | `/reservas` | Cria reserva ou responde com o erro em JSON |
 
 Na criação, informe `equipamento_id` (inteiro positivo), `responsavel` (texto de até 80 caracteres), `inicio` e `fim` (ISO 8601 com segundos e fuso; os minutos do deslocamento devem estar entre 00 e 59). Cada campo deve aparecer uma única vez no JSON; campos repetidos retornam 400 sem criar reserva. Erros retornam `{"erro": "mensagem"}`. Status principais: **400** entrada inválida, **404** equipamento inexistente, **409** conflito e **415** corpo sem o tipo de mídia JSON.
+
+## Consultar reservas de um equipamento
+
+```bash
+curl "http://127.0.0.1:8000/reservas?equipamento_id=1"
+```
+
+O filtro opcional retorna só as reservas daquele equipamento, ordenadas por início e ID. Sem o filtro, a lista continua completa. Um identificador positivo sem reservas retorna `[]` (200); filtros vazios, repetidos, desconhecidos ou fora do intervalo de inteiros de 64 bits retornam 400.
 
 ## Consultar disponibilidade antes de reservar
 

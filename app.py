@@ -94,6 +94,26 @@ def listar_disponiveis(db, consulta):
     )
 
 
+def listar_reservas(db, consulta):
+    ordem = " ORDER BY inicio, id"
+    if not consulta:
+        return db.execute("SELECT * FROM reserva" + ordem)
+    mensagem = "Informe equipamento_id uma única vez, como inteiro positivo."
+    try:
+        parametros = parse_qs(consulta, keep_blank_values=True,
+                              strict_parsing=True, max_num_fields=1,
+                              errors="strict")
+    except (ValueError, UnicodeError):
+        raise ErroAPI(400, mensagem) from None
+    if set(parametros) != {"equipamento_id"} or len(parametros["equipamento_id"]) != 1:
+        raise ErroAPI(400, mensagem)
+    valor = parametros["equipamento_id"][0]
+    if not re.fullmatch(r"[0-9]{1,19}", valor) or not 1 <= int(valor) <= 2**63 - 1:
+        raise ErroAPI(400, mensagem)
+    return db.execute("SELECT * FROM reserva WHERE equipamento_id = ?" + ordem,
+                      (int(valor),))
+
+
 def criar_reserva(db, dados):
     campos = {"equipamento_id", "responsavel", "inicio", "fim"}
     if not isinstance(dados, dict) or set(dados) != campos:
@@ -185,7 +205,7 @@ class Rotas(BaseHTTPRequestHandler):
                     elif caminho == "/disponibilidade":
                         registros = listar_disponiveis(db, url.query)
                     elif caminho == "/reservas":
-                        registros = db.execute("SELECT * FROM reserva ORDER BY inicio, id")
+                        registros = listar_reservas(db, url.query)
                     elif re.fullmatch(r"/reservas/[0-9]{1,18}", caminho):
                         item = db.execute(
                             "SELECT * FROM reserva WHERE id = ?",
